@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Radar de Ofertas">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8a94"/>
+      <stop offset="1" stop-color="#ff4757"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#bg)"/>
+  <!-- ondas do radar -->
+  <g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3.4">
+    <path d="M43 13.5a7.5 7.5 0 0 1 7.5 7.5"/>
+    <path d="M43 7.5a13.5 13.5 0 0 1 13.5 13.5" opacity=".6"/>
+  </g>
+  <!-- etiqueta com carinha -->
+  <g transform="rotate(-18 30 36)">
+    <path d="M11 36 21.5 25.5H44a5 5 0 0 1 5 5v11a5 5 0 0 1-5 5H21.5Z"
+          fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="21" cy="36" r="2.6" fill="#ff5a68"/>
+    <circle cx="32" cy="34" r="2" fill="#3a2226"/>
+    <circle cx="41" cy="34" r="2" fill="#3a2226"/>
+    <path d="M33.5 38.6q3 2.6 6 0" fill="none" stroke="#3a2226" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="29.2" cy="38.6" r="1.7" fill="#ffb3ba"/>
+    <circle cx="43.8" cy="38.6" r="1.7" fill="#ffb3ba"/>
+  </g>
+</svg>

@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1015">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Radar de Ofertas</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<style>
+  :root {
+    --bg: #0e1015;
+    --panel: #161922;
+    --panel-2: #1d212c;
+    --line: #272c3a;
+    --text: #e9ecf2;
+    --muted: #8a93a6;
+    --accent: #ff4757;
+    --accent-2: #ff6b78;
+    --ok: #2ed47a;
+    --warn: #ffb020;
+    --err: #ff5c5c;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent-2); }
+  code { background: var(--panel-2); padding: 1px 6px; border-radius: 5px; font-size: 13px; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 0 20px 60px; }
+
+  /* cabeçalho */
+  header { display: flex; align-items: center; gap: 16px; padding: 22px 0 18px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; }
+  .logo { width: 44px; height: 44px; flex: none; filter: drop-shadow(0 6px 14px rgba(255,71,87,.35)); }
+  .logo .tag { transform-origin: 30px 36px; transition: transform .3s; }
+  @media (hover: hover) { .brand:hover .logo .tag { transform: rotate(-6deg); } }
+  .logo-wrap { position: relative; display: flex; flex: none; }
+  .logo-dot {
+    display: none; position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px;
+    border-radius: 50%; background: var(--muted); border: 2.5px solid var(--bg);
+  }
+  body[data-state="ativo"] .logo-dot { background: var(--ok); }
+  body[data-state="conectando"] .logo-dot { background: var(--warn); }
+  body[data-state="erro"] .logo-dot { background: var(--err); }
+  /* com o monitor ligado, as ondas do radar pulsam */
+  .running .logo .wave { animation: wave 1.6s ease-in-out infinite; }
+  .running .logo .wave.w2 { animation-delay: .25s; }
+  @keyframes wave { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .brand h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+  .brand small { color: var(--muted); font-size: 13px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
+    border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+    font-size: 13px; font-weight: 500; white-space: nowrap;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.ok, .pill.ativo .dot { background: var(--ok); }
+  .pill.ativo .dot { box-shadow: 0 0 0 4px rgba(46,212,122,.18); animation: pulse 2s infinite; }
+  .dot.warn, .pill.conectando .dot { background: var(--warn); }
+  .dot.err, .pill.erro .dot { background: var(--err); }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(46,212,122,0); } }
+
+  /* botões e campos */
+  button, .btn {
+    font: inherit; font-weight: 600; font-size: 14px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+    padding: 9px 16px; border-radius: 10px; text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: .15s;
+    white-space: nowrap;
+  }
+  button:hover, .btn:hover { border-color: #3a4152; background: #232836; }
+  button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover, .btn.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
+  button.ghost { background: none; border-color: transparent; color: var(--muted); }
+  button.ghost:hover { color: var(--text); background: var(--panel-2); }
+  button.danger:hover { color: var(--err); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.small, .btn.small { padding: 6px 12px; font-size: 13px; }
+  button.icon { padding: 6px 9px; }
+
+  input, textarea {
+    width: 100%; font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; outline: none;
+    transition: border-color .15s;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; font-weight: 500; }
+  .help { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+  .field { margin-bottom: 14px; }
+  .row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .row > .field { flex: 1; min-width: 180px; }
+
+  /* interruptor */
+  .switch { position: relative; width: 38px; height: 22px; flex: none; cursor: pointer; }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch span {
+    position: absolute; inset: 0; background: var(--line); border-radius: 999px; transition: .2s;
+  }
+  .switch span::before {
+    content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px;
+    background: #fff; border-radius: 50%; transition: .2s;
+  }
+  .switch input:checked + span { background: var(--ok); }
+  .switch input:checked + span::before { transform: translateX(16px); }
+
+  /* abas */
+  nav { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 24px; overflow-x: auto; }
+  nav button {
+    background: none; border: none; border-radius: 0; color: var(--muted);
+    padding: 12px 14px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  nav button:hover { background: none; color: var(--text); }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+  .ni { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+        stroke-linecap: round; stroke-linejoin: round; }
+  .short { display: none; }
+  nav .count { background: var(--panel-2); color: var(--muted); font-size: 11px; padding: 1px 7px; border-radius: 999px; }
+  .tab { display: none; }
+  .tab.active { display: block; animation: fade .2s; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+
+  /* estatísticas */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat { padding: 16px 18px; }
+  .stat .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .stat .value { font-size: 26px; font-weight: 700; margin-top: 4px; letter-spacing: -.02em; }
+  .stat .value.sm { font-size: 17px; padding-top: 7px; }
+
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar h2 { font-size: 16px; margin: 0 auto 0 0; }
+  .toolbar p { margin: 0 auto 0 0; color: var(--muted); font-size: 14px; }
+
+  .filters { display: flex; gap: 8px; margin-bottom: 14px; align-items: center; }
+  .filters .fchips { display: flex; gap: 8px; flex-wrap: wrap; flex: 1; }
+  .filters input, .filters select { padding: 7px 12px; }
+  .filters input { max-width: 240px; order: 1; }
+  select {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; outline: none;
+  }
+  select:focus { border-color: var(--accent); }
+  .filters select { width: auto; order: 2; }
+  .fchip {
+    font-size: 13px; padding: 6px 12px; border-radius: 999px; font-weight: 500;
+  }
+  .fchip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  /* ofertas */
+  .offers { display: grid; gap: 12px; }
+  .offer {
+    display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; padding: 18px 20px;
+    grid-template-areas: "info actions" "text text";
+  }
+  .offer .info { grid-area: info; min-width: 0; }
+  .offer .actions { grid-area: actions; }
+  .offer .text { grid-area: text; }
+  .offer .top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .offer .price { font-size: 22px; font-weight: 700; color: var(--ok); letter-spacing: -.02em; }
+  .offer .price.none { color: var(--muted); font-size: 16px; font-weight: 600; }
+  .offer .meta { color: var(--muted); font-size: 13px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+  .offer .text {
+    color: #c3c9d6; font-size: 14px; white-space: pre-wrap;
+    max-height: 4.5em; overflow: hidden; cursor: pointer;
+  }
+  .offer .text.open { max-height: none; }
+  .offer .actions { display: flex; gap: 8px; align-items: flex-start; }
+  .offer-highlight {
+    border-color: var(--accent) !important;
+    box-shadow: 0 0 0 3px rgba(255,71,87,.35), 0 0 20px rgba(255,71,87,.3) !important;
+    animation: offer-highlight 1s ease-in-out infinite alternate;
+  }
+  @keyframes offer-highlight {
+    from { box-shadow: 0 0 0 3px rgba(255,71,87,.25), 0 0 12px rgba(255,71,87,.2); }
+    to { box-shadow: 0 0 0 5px rgba(255,71,87,.45), 0 0 24px rgba(255,71,87,.4); }
+  }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .badge.ok { background: rgba(46,212,122,.14); color: var(--ok); }
+  .badge.muted { background: var(--panel-2); color: var(--muted); }
+  .badge.no { background: rgba(255,92,92,.14); color: var(--err); }
+  .tag { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(255,71,87,.13); color: var(--accent-2); }
+
+  .empty { text-align: center; padding: 50px 20px; color: var(--muted); }
+  .empty .big { font-size: 42px; margin-bottom: 8px; }
+  .empty h3 { color: var(--text); margin: 0 0 6px; font-size: 17px; }
+
+  /* produtos */
+  .products { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .product { display: flex; flex-direction: column; gap: 12px; }
+  .product.off { opacity: .55; }
+  .product .head { display: flex; align-items: center; gap: 10px; }
+  .product h3 { margin: 0; font-size: 16px; flex: 1; }
+  .product .group-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
+  .terms { display: flex; flex-wrap: wrap; gap: 5px; }
+  .term { font-size: 12.5px; padding: 2px 9px; border-radius: 6px; border: 1px solid; }
+  .term.req { border-color: rgba(46,212,122,.35); color: #9be8bf; }
+  .term.exc { border-color: rgba(255,92,92,.3); color: #ffadad; }
+  .product .foot { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .product .foot span { margin-right: auto; }
+  .add-card {
+    border: 1.5px dashed var(--line); background: none; color: var(--muted); min-height: 170px;
+    flex-direction: column; font-size: 15px; border-radius: var(--radius);
+  }
+  .add-card:hover { border-color: var(--accent); color: var(--text); background: rgba(255,71,87,.05); }
+  .add-card b { font-size: 28px; font-weight: 400; line-height: 1; }
+
+  /* canais */
+  .add-channel { display: flex; gap: 10px; margin-bottom: 16px; }
+  .channels { padding: 6px 0; }
+  .channel { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
+  .channel:last-child { border: none; }
+  .channel .info { flex: 1; min-width: 0; }
+  .channel .name { font-weight: 600; }
+  .channel .name a { color: var(--text); text-decoration: none; }
+  .channel .name a:hover { color: var(--accent-2); }
+  .channel .sub { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .channel .sub.err { color: var(--err); }
+  .channel.off { opacity: .55; }
+
+  /* testador */
+  .tester { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+  .tester textarea { min-height: 240px; resize: vertical; }
+  .result-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .result-line:last-child { border: none; }
+  .result-line > span:first-child { color: var(--muted); }
+  .result-line > span:last-child { font-weight: 600; text-align: right; word-break: break-all; }
+  .result-line .why { font-weight: 400; color: var(--muted); font-size: 13px; margin-right: 8px; }
+  .section-title { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 16px 0 2px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+  /* assistente */
+  .steps { display: grid; gap: 14px; }
+  .step { display: grid; grid-template-columns: 36px 1fr; gap: 16px; }
+  .num {
+    width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--panel-2); border: 1px solid var(--line); font-weight: 700; color: var(--muted);
+  }
+  .step.done .num { background: rgba(46,212,122,.14); border-color: transparent; color: var(--ok); }
+  .step h3 { margin: 6px 0 4px; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+  .step p.hint { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .hidden { display: none !important; }
+  .finish { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  /* exemplos de mensagens no cadastro de produto */
+  #product-dialog { width: min(640px, 94vw); }
+  .ex-section {
+    border: 1px solid var(--line); background: rgba(255,255,255,.015); border-radius: 14px;
+    margin-bottom: 16px;
+  }
+  .ex-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 14px; cursor: pointer; list-style: none; user-select: none;
+  }
+  .ex-head::-webkit-details-marker { display: none; }
+  .ex-head::after { content: "⌄"; color: var(--muted); font-size: 18px; transition: transform .15s; }
+  .ex-section[open] > .ex-head::after { transform: rotate(180deg); }
+  .ex-title { color: var(--text); font-weight: 600; font-size: 14px; margin-right: auto; }
+  .ex-content { padding: 0 14px 14px; }
+  .ex-score { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .ex-score.ok { background: rgba(46,212,122,.14); color: var(--ok); }
+  .ex-score.bad { background: rgba(255,176,32,.14); color: var(--warn); }
+  .ex-list { display: grid; gap: 8px; margin-bottom: 10px; }
+  .ex-list:empty { display: none; }
+  .ex-item { border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: 10px; background: var(--bg); }
+  .ex-item.ok { border-left-color: var(--ok); }
+  .ex-item.bad { border-left-color: var(--warn); background: rgba(255,176,32,.04); }
+  .ex-text {
+    font-size: 13px; color: #c3c9d6; white-space: pre-wrap; word-break: break-word; cursor: pointer;
+    padding: 9px 11px 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    line-clamp: 2; overflow: hidden;
+  }
+  .ex-text.open { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
+  .ex-foot { display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 11px; flex-wrap: wrap; }
+  .ex-status { font-size: 12.5px; color: var(--muted); flex: 1; min-width: 120px; }
+  .ex-item.ok .ex-status { color: var(--ok); }
+  .ex-item.bad .ex-status { color: var(--warn); }
+  .ex-item.ok .ex-status.ignore { color: var(--err); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
+  .seg button {
+    border: none; border-radius: 0; background: none; color: var(--muted);
+    font-size: 12px; padding: 4px 10px; min-height: 0;
+  }
+  .seg button.on.yes { background: rgba(46,212,122,.16); color: var(--ok); }
+  .seg button.on.no { background: rgba(255,92,92,.16); color: var(--err); }
+  .ex-section > textarea { font-size: 14px; resize: vertical; }
+  .ex-add-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .ex-yes { color: var(--ok); }
+  .ex-no { color: #ff9a9a; }
+  .ex-search { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .ex-search-bar { display: flex; gap: 8px; }
+  .ex-search-bar input { padding: 8px 12px; }
+  .ex-results { display: grid; gap: 8px; margin-top: 10px; max-height: 340px; overflow-y: auto; }
+  .ex-results:empty { display: none; }
+  .ex-result { border: 1px solid var(--line); border-radius: 10px; padding: 0 0 10px; background: var(--bg); }
+  .ex-result .ex-meta { font-size: 12px; color: var(--muted); padding: 8px 11px 0; }
+  .ex-result .ex-add-btns { padding: 0 11px; }
+  .ex-added { font-size: 12.5px; color: var(--ok); font-weight: 600; }
+  .ex-empty { font-size: 13px; color: var(--muted); padding: 10px 2px; display: flex; gap: 8px; align-items: center; }
+  .ex-empty.warn { color: var(--warn); }
+  .suggest {
+    width: 100%; margin-top: 12px; border-style: dashed; border-color: rgba(255,71,87,.45);
+    background: rgba(255,71,87,.07); color: var(--accent-2);
+  }
+  .suggest:hover { background: rgba(255,71,87,.13); border-color: var(--accent); }
+  .ex-badge { font-size: 12.5px; color: var(--ok); }
+  .ex-badge.bad { color: var(--warn); }
+
+  /* gráfico de preços */
+  .chart-card { margin-bottom: 20px; padding: 18px 20px 14px; }
+  .chart-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .chart-head h2 { font-size: 16px; margin: 0; }
+  .chart-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .seg.period button { font-size: 12.5px; font-weight: 600; padding: 6px 11px; }
+  .seg.period button.on { background: var(--text); color: var(--bg); }
+  .chart-stats { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 6px; }
+  .cstat .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .cstat .v { font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+  .cstat .d { font-size: 12.5px; font-weight: 600; margin-left: 6px; }
+  .down { color: var(--ok); }
+  .up { color: var(--err); }
+  .flat { color: var(--muted); }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .legend-item .sw { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .legend-item b { font-weight: 600; }
+  .legend-item span.m { color: var(--muted); }
+  .chart-box { position: relative; touch-action: pan-y; }
+  #chart-svg { display: block; width: 100%; overflow: visible; }
+  #chart-svg .grid { stroke: var(--line); stroke-width: 1; }
+  #chart-svg .axis { stroke: #3a4152; stroke-width: 1; }
+  #chart-svg text { font: 11px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: var(--muted); }
+  #chart-svg text.lbl { fill: var(--text); font-weight: 600; font-size: 12px; }
+  #chart-svg text.note { fill: var(--muted); font-size: 11px; }
+  #chart-svg .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  #chart-svg .dot { stroke: var(--panel); stroke-width: 2; }
+  #chart-svg { cursor: pointer; }
+  #chart-svg .cross { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  #chart-svg .ring { fill: none; stroke-width: 2; }
+  .chart-tip {
+    position: absolute; pointer-events: none; z-index: 2; min-width: 170px; max-width: 240px;
+    background: #0b0d12; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.45); font-size: 12.5px; color: var(--muted);
+  }
+  .chart-tip strong { display: block; font-size: 16px; color: var(--text); }
+  .chart-tip .who { display: flex; align-items: center; gap: 6px; color: var(--text); margin: 2px 0 4px; }
+  .chart-tip .who i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .chart-empty { padding: 36px 10px; text-align: center; color: var(--muted); font-size: 14px; }
+  .chart-empty b { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
+  .chart-foot { font-size: 12px; color: var(--muted); margin-top: 6px; min-height: 0; }
+  .chart-table { margin-top: 8px; font-size: 13px; }
+  .chart-table summary { cursor: pointer; color: var(--muted); font-size: 12.5px; padding: 4px 0; }
+  .chart-table summary:hover { color: var(--text); }
+  .chart-table table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  .chart-table th, .chart-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .chart-table th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+  .chart-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .chart-table .scroll { max-height: 280px; overflow: auto; }
+
+  /* busca no histórico */
+  .dlg-text { color: var(--muted); font-size: 14px; margin: -8px 0 18px; }
+  .day-options { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 14px; }
+  .day-options button {
+    flex-direction: column; gap: 0; padding: 10px 4px; border-radius: 12px; min-height: 64px;
+  }
+  .day-options b { font-size: 20px; line-height: 1.1; }
+  .day-options span { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .day-options button.active { background: rgba(255,71,87,.14); border-color: var(--accent); color: var(--accent-2); }
+  .day-options button.active span { color: var(--accent-2); }
+  .scan-summary {
+    font-size: 13.5px; color: var(--muted); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+  }
+  .scan-summary strong { color: var(--text); }
+  .scan-summary.warn { color: var(--warn); border-color: rgba(255,176,32,.3); }
+  .scan-progress { margin-bottom: 14px; padding: 14px 16px; }
+  .scan-head { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .sp-count { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .spinner {
+    width: 16px; height: 16px; border-radius: 50%; flex: none;
+    border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .bar { height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin: 10px 0 6px; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .4s; }
+  .sp-sub { font-size: 12.5px; color: var(--muted); }
+
+  /* senha da configuração */
+  .security-bar {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 10px 10px 16px;
+    border-radius: 12px; background: rgba(46,212,122,.07); border: 1px solid rgba(46,212,122,.22);
+    font-size: 14px; flex-wrap: wrap;
+  }
+  .security-bar > span:first-child { margin-right: auto; }
+  .security-bar .muted { color: var(--muted); }
+  #lock-dialog { width: min(400px, 92vw); text-align: center; }
+  #lock-dialog .field { text-align: left; }
+  .lock-icon {
+    width: 56px; height: 56px; margin: 4px auto 14px; border-radius: 16px; display: grid; place-items: center;
+    font-size: 26px; background: rgba(255,71,87,.12); border: 1px solid rgba(255,71,87,.25);
+  }
+  #lock-dialog h2 { margin-bottom: 6px; }
+  .lock-text { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+  .lock-error { color: var(--err); font-size: 13.5px; min-height: 20px; margin: -4px 0 6px; text-align: left; }
+  #lock-dialog .buttons button { flex: 1; }
+  .lock-foot { color: var(--muted); font-size: 12px; margin: 16px 0 0; }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+
+  .alert { padding: 12px 16px; border-radius: 10px; font-size: 14px; margin-bottom: 18px;
+           background: rgba(255,92,92,.1); border: 1px solid rgba(255,92,92,.3); color: #ffb3b3; }
+
+  /* modal */
+  dialog {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 16px;
+    padding: 0; width: min(520px, 92vw); box-shadow: 0 30px 80px rgba(0,0,0,.6);
+  }
+  dialog::backdrop { background: rgba(5,6,10,.7); backdrop-filter: blur(3px); }
+  dialog form { padding: 24px; }
+  dialog h2 { margin: 0 0 18px; font-size: 18px; }
+  dialog .buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
+  /* toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0;
+    background: #f1f3f7; color: #111; padding: 11px 18px; border-radius: 10px; font-weight: 600;
+    font-size: 14px; transition: .25s; pointer-events: none; box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    max-width: 90vw; z-index: 10;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast.err { background: var(--err); color: #fff; }
+  .back-top {
+    position: fixed; right: 22px; bottom: 22px; z-index: 18; width: 48px; height: 48px;
+    padding: 0; border-radius: 50%; font-size: 23px; line-height: 1;
+    background: var(--panel-2); box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  }
+
+  /* ================= celular ================= */
+  @media (max-width: 720px) {
+    .wrap { padding: 0 16px calc(96px + env(safe-area-inset-bottom)); }
+    input, textarea { font-size: 16px; }  /* evita o zoom automático do iPhone */
+    button, .btn { min-height: 42px; }
+    button.small, .btn.small { min-height: 36px; }
+    .card { padding: 16px; }
+
+    /* cabeçalho fixo e compacto */
+    header {
+      position: sticky; top: 0; z-index: 15; margin: 0 -16px 12px; gap: 12px; flex-wrap: nowrap;
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      background: rgba(14,16,21,.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { min-width: 0; gap: 10px; }
+    .brand > div { min-width: 0; }
+    .brand h1 { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand small { font-size: 12px; white-space: nowrap; }
+    .logo { width: 38px; height: 38px; }
+    .logo-dot { display: block; }
+    .pill { display: none; }
+    #toggle { min-width: 86px; }
+
+    /* abas viram barra inferior */
+    nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; margin: 0; gap: 0;
+      justify-content: space-around; overflow: visible; border-bottom: none;
+      border-top: 1px solid var(--line); background: rgba(18,20,27,.94);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    }
+    nav button {
+      flex: 1; flex-direction: column; gap: 3px; padding: 6px 2px 4px; margin: 0; border: none;
+      font-size: 11px; font-weight: 600; position: relative; isolation: isolate; min-height: 0;
+    }
+    nav button .ni { width: 22px; height: 22px; }
+    nav button.active { color: var(--accent-2); }
+    nav button.active::before {
+      content: ""; position: absolute; z-index: -1; top: 2px; left: 50%; transform: translateX(-50%);
+      width: 52px; height: 30px; border-radius: 999px; background: rgba(255,71,87,.15);
+    }
+    nav .count {
+      position: absolute; top: 0; left: calc(50% + 7px); min-width: 17px; line-height: 17px;
+      padding: 0 5px; font-size: 10px; background: var(--accent); color: #fff; text-align: center;
+    }
+    .full { display: none; }
+    .short { display: inline; }
+
+    /* ofertas */
+    .stats { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .stat { padding: 12px 14px; }
+    .stat .label { font-size: 10.5px; }
+    .stat .value { font-size: 22px; }
+    .stat .value.sm { font-size: 15px; padding-top: 6px; }
+    .toolbar { gap: 8px; }
+    .toolbar p { font-size: 13.5px; }
+    .filters { flex-direction: column; align-items: stretch; gap: 10px; }
+    .filters input { max-width: none; order: 0; }
+    .filters select { width: 100%; min-height: 42px; order: 1; }
+    .filters .fchips {
+      order: 2; flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .filters .fchips::-webkit-scrollbar { display: none; }
+    .fchip { flex: none; min-height: 36px; }
+    .offer { grid-template-columns: 1fr; grid-template-areas: "info" "text" "actions"; padding: 16px; gap: 10px; }
+    .offer .price { font-size: 20px; }
+    .offer .actions .btn { flex: 1; min-height: 42px; font-size: 14px; }
+
+    .day-options { gap: 6px; }
+    .day-options button { min-height: 60px; padding: 8px 2px; }
+
+    .chart-card { padding: 14px 14px 10px; }
+    .chart-head { flex-direction: column; }
+    .seg.period { width: 100%; }
+    .seg.period button { flex: 1; min-height: 34px; }
+    .chart-stats { gap: 8px 16px; }
+    .cstat .v { font-size: 16px; }
+
+    /* produtos e canais */
+    .products { grid-template-columns: 1fr; }
+    .add-card { min-height: 96px; flex-direction: row; gap: 10px; }
+    .add-card b { font-size: 22px; }
+    .add-channel { gap: 8px; }
+    .add-channel button { padding: 0 14px; }
+    .channel { padding: 12px 14px; gap: 12px; }
+    .switch { width: 44px; height: 26px; }
+    .switch span::before { width: 20px; height: 20px; }
+    .switch input:checked + span::before { transform: translateX(18px); }
+
+    /* configuração */
+    .step { display: block; }
+    .num { float: left; width: 28px; height: 28px; font-size: 13px; margin-right: 10px; }
+    .step h3 { margin: 2px 0 6px; font-size: 15px; flex-wrap: wrap; min-height: 28px; }
+    .step p.hint { clear: left; font-size: 13.5px; }
+    .row { gap: 8px; }
+    .row > .field { flex: 1 1 100% !important; min-width: 0; margin-bottom: 8px; }
+    .row > .field button, .row > button { width: 100%; }
+    .row > button { flex: 1 1 100%; }
+    .security-bar { padding: 10px 12px; }
+    .security-bar > span:first-child { flex: 1 1 100%; }
+    .security-bar .muted { display: none; }
+    .security-bar button { flex: 1; }
+    .finish { flex-direction: column; align-items: stretch; text-align: center; }
+
+    /* modais viram painéis que sobem de baixo */
+    dialog, #lock-dialog {
+      width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 22px 22px 0 0;
+      border-bottom: none; max-height: 92dvh;
+    }
+    dialog[open] { animation: sheet .28s cubic-bezier(.2,.9,.3,1); }
+    @keyframes sheet { from { transform: translateY(60px); opacity: 0; } }
+    dialog form { padding: 14px 18px calc(18px + env(safe-area-inset-bottom)); }
+    dialog form::before {
+      content: ""; display: block; width: 40px; height: 4px; border-radius: 2px;
+      background: var(--line); margin: 0 auto 16px;
+    }
+    dialog .buttons button { flex: 1; min-height: 46px; }
+
+    #toast { bottom: calc(84px + env(safe-area-inset-bottom)); width: max-content; text-align: center; }
+    .back-top { right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  }
+
+  @media (max-width: 380px) {
+    .brand small { display: none; }
+    nav button { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <div class="brand">
+      <span class="logo-wrap"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="logo-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ff8a94"/><stop offset="1" stop-color="#ff4757"/>
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="18" fill="url(#logo-bg)"/>
+        <g fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3.4">
+          <path class="wave w1" d="M43 13.5a7.5 7.5 0 0 1 7.5 7.5"/>
+          <path class="wave w2" d="M43 7.5a13.5 13.5 0 0 1 13.5 13.5" opacity=".6"/>
+        </g>
+        <g class="tag"><g transform="rotate(-18 30 36)">
+          <path d="M11 36 21.5 25.5H44a5 5 0 0 1 5 5v11a5 5 0 0 1-5 5H21.5Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+          <circle cx="21" cy="36" r="2.6" fill="#ff5a68"/>
+          <circle cx="32" cy="34" r="2" fill="#3a2226"/><circle cx="41" cy="34" r="2" fill="#3a2226"/>
+          <path d="M33.5 38.6q3 2.6 6 0" fill="none" stroke="#3a2226" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="29.2" cy="38.6" r="1.7" fill="#ffb3ba"/><circle cx="43.8" cy="38.6" r="1.7" fill="#ffb3ba"/>
+        </g></g>
+      </svg><span class="logo-dot" title="Status do monitor"></span></span>
+      <div>
+        <h1>Radar de Ofertas</h1>
+        <small id="subtitle">Carregando…</small>
+      </div>
+    </div>
+    <span class="pill" id="pill"><span class="dot"></span><span id="pill-text">Carregando…</span></span>
+    <button id="toggle" class="primary">Iniciar</button>
+  </header>
+
+  <div class="alert hidden" id="error-box"></div>
+
+  <nav>
+    <button data-tab="offers" class="active"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span class="nl">Ofertas</span></button>
+    <button data-tab="products"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span class="nl">Produtos</span> <span class="count" id="n-products">0</span></button>
+    <button data-tab="channels"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1Z"/><path d="M16 9a3 3 0 0 1 0 6M19 6a7 7 0 0 1 0 12"/></svg><span class="nl">Canais</span> <span class="count" id="n-channels">0</span></button>
+    <button data-tab="setup"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M19 6h1M4 12h3M13 12h7M4 18h11M21 18h-1"/><circle cx="16" cy="6" r="2.5"/><circle cx="10" cy="12" r="2.5"/><circle cx="18" cy="18" r="2.5"/></svg><span class="nl"><span class="full">Configuração</span><span class="short">Ajustes</span></span></button>
+  </nav>
+
+  <!-- OFERTAS -->
+  <section class="tab active" id="tab-offers">
+    <div class="stats">
+      <div class="card stat"><div class="label">Ofertas encontradas</div><div class="value" id="s-total">0</div></div>
+      <div class="card stat"><div class="label">Notificadas no bot</div><div class="value" id="s-notified">0</div></div>
+      <div class="card stat"><div class="label">Mensagens lidas</div><div class="value" id="s-seen">0</div></div>
+      <div class="card stat"><div class="label">Monitorando desde</div><div class="value sm" id="s-since">—</div></div>
+    </div>
+    <div class="filters" id="filters"></div>
+
+    <div class="card chart-card" id="chart-card">
+      <div class="chart-head">
+        <div>
+          <h2>Variação de preço</h2>
+          <div class="chart-sub" id="chart-sub"></div>
+        </div>
+        <div class="seg period" id="chart-period" role="group" aria-label="Período do gráfico">
+          <button type="button" data-d="1">1d</button><button type="button" data-d="3">3d</button><button
+            type="button" data-d="7">7d</button><button type="button" data-d="15">15d</button><button
+            type="button" data-d="30">30d</button>
+        </div>
+      </div>
+      <div class="chart-stats" id="chart-stats"></div>
+      <div class="chart-box" id="chart-box">
+        <svg id="chart-svg" role="img" aria-label="Gráfico de preços das ofertas ao longo do tempo"></svg>
+        <div class="chart-tip hidden" id="chart-tip" role="status"></div>
+      </div>
+      <div class="chart-foot" id="chart-foot"></div>
+      <details class="chart-table" id="chart-table-wrap">
+        <summary>Ver dados em tabela</summary>
+        <div id="chart-table"></div>
+      </details>
+    </div>
+
+    <div class="toolbar">
+      <h2>Últimas ofertas</h2>
+      <button class="small" id="toggle-ignored" type="button" disabled>Ver ignoradas (0)</button>
+      <button class="small" id="scan" title="Procura ofertas já publicadas nos canais, sem notificar">Buscar no histórico</button>
+      <button class="small ghost danger" id="clear" title="Apaga a lista de ofertas encontradas">Limpar</button>
+    </div>
+    <div class="card scan-progress hidden" id="scan-progress">
+      <div class="scan-head">
+        <span class="spinner"></span>
+        <strong id="sp-title">Buscando no histórico…</strong>
+        <span class="sp-count" id="sp-count"></span>
+      </div>
+      <div class="bar"><span id="sp-bar"></span></div>
+      <div class="sp-sub" id="sp-sub"></div>
+    </div>
+    <div class="offers" id="offers"></div>
+  </section>
+
+  <!-- PRODUTOS -->
+  <section class="tab" id="tab-products">
+    <div class="toolbar">
+      <p>O radar avisa quando uma mensagem tem <b>todas</b> as palavras obrigatórias e <b>nenhuma</b> das proibidas.</p>
+    </div>
+    <div class="products" id="products"></div>
+  </section>
+
+  <!-- CANAIS -->
+  <section class="tab" id="tab-channels">
+    <div class="toolbar">
+      <p>Canais públicos de promoção. A conta conectada precisa conseguir abri-los.</p>
+    </div>
+    <div class="add-channel">
+      <input id="f-new-channel" placeholder="@canal ou https://t.me/canal">
+      <button class="primary" id="add-channel">Adicionar</button>
+    </div>
+    <div class="card channels" id="channels"></div>
+  </section>
+
+  <!-- CONFIGURAÇÃO -->
+  <section class="tab" id="tab-setup">
+    <div class="security-bar">
+      <span>🔓 Configuração desbloqueada <span class="muted">· bloqueia sozinha após 15 min sem uso</span></span>
+      <button class="small ghost" id="change-pw">Trocar senha</button>
+      <button class="small" id="relock">Bloquear</button>
+    </div>
+    <div class="steps">
+      <div class="card step" id="step-api">
+        <div class="num">1</div>
+        <div>
+          <h3>Acesso à API do Telegram</h3>
+          <p class="hint">Em <a href="https://my.telegram.org" target="_blank" rel="noopener">my.telegram.org</a> → <em>API development tools</em>, crie um app e copie o API ID e o API Hash.</p>
+          <div class="row">
+            <div class="field"><label>API ID</label><input id="f-api-id" inputmode="numeric" placeholder="1234567"></div>
+            <div class="field"><label>API Hash</label><input id="f-api-hash" type="password" placeholder="a1b2c3…" autocomplete="off" spellcheck="false"></div>
+            <div class="field" style="flex:0"><button id="save-api" class="primary">Salvar</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card step" id="step-login">
+        <div class="num">2</div>
+        <div>
+          <h3>Entrar na conta do Telegram <span class="badge ok hidden" id="login-ok">Conectado</span></h3>
+          <p class="hint">O Telegram envia um código pelo próprio app. De preferência, use uma conta secundária.</p>
+          <div id="login-done" class="hidden"><button class="small" id="relogin">Entrar com outra conta</button></div>
+          <div id="login-form">
+            <div class="row">
+              <div class="field"><label>Telefone com código do país</label><input id="f-phone" placeholder="+55 11 91234-5678" inputmode="tel"></div>
+              <div class="field" style="flex:0"><button id="send-code" class="primary">Enviar código</button></div>
+            </div>
+            <div class="row hidden" id="code-row">
+              <div class="field"><label>Código recebido</label><input id="f-code" inputmode="numeric" placeholder="12345" autocomplete="one-time-code"></div>
+              <div class="field" style="flex:0"><button id="verify-code" class="primary">Confirmar</button></div>
+            </div>
+            <div class="row hidden" id="pw-row">
+              <div class="field"><label>Senha da verificação em duas etapas</label><input id="f-pw" type="password"></div>
+              <div class="field" style="flex:0"><button id="verify-pw" class="primary">Entrar</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card step" id="step-bot">
+        <div class="num">3</div>
+        <div>
+          <h3>Bot que vai te avisar <span class="badge ok hidden" id="chat-ok">Chat vinculado</span></h3>
+          <p class="hint">No Telegram, fale com <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>, use <code>/newbot</code> e cole o token aqui. Depois abra o seu bot e envie <code>/start</code>.</p>
+          <div class="row">
+            <div class="field"><label>Token do bot</label><input id="f-token" type="password" placeholder="123456:ABC-…" autocomplete="off" spellcheck="false"></div>
+            <div class="field" style="flex:0"><button id="save-bot" class="primary">Salvar</button></div>
+          </div>
+          <div class="row">
+            <button id="detect-chat">Vincular meu chat</button>
+            <button id="test-bot">Enviar mensagem de teste</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card finish">
+        <div>
+          <strong id="finish-title">Tudo pronto?</strong>
+          <div style="color:var(--muted);font-size:14px" id="finish-text">Conclua os passos acima para começar.</div>
+        </div>
+        <button class="primary" id="finish-start">Iniciar monitor</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- modal de produto -->
+<dialog id="product-dialog">
+  <form method="dialog" id="product-form">
+    <h2 id="pd-title">Novo produto</h2>
+    <div class="field">
+      <label>Nome</label>
+      <input name="name" placeholder="Ex.: PlayStation 5" required>
+    </div>
+
+    <details class="ex-section">
+      <summary class="ex-head">
+        <span class="ex-title">Mensagens de exemplo</span>
+        <span class="ex-score hidden" id="ex-score"></span>
+      </summary>
+      <div class="ex-content">
+        <div class="help" style="margin:0 0 10px">Guarde mensagens reais dos canais e marque o que <b>deve</b> e o que
+          <b>não deve</b> gerar aviso. O radar mostra na hora se as regras abaixo acertam cada uma.</div>
+        <div class="ex-list" id="ex-list"></div>
+        <textarea id="ex-new" rows="3" placeholder="Cole aqui uma mensagem de um canal…"></textarea>
+        <div class="ex-add-btns">
+          <button type="button" class="small ex-yes" id="ex-add-yes">＋ Deve avisar</button>
+          <button type="button" class="small ex-no" id="ex-add-no">＋ Não deve avisar</button>
+          <button type="button" class="small ghost" id="ex-search-toggle">🔎 Procurar nos canais</button>
+        </div>
+        <div class="ex-search hidden" id="ex-search">
+          <div class="ex-search-bar">
+            <input id="ex-q" type="search" placeholder="Palavra para procurar, ex.: switch 2">
+            <button type="button" class="small" id="ex-q-go">Procurar</button>
+          </div>
+          <div class="ex-results" id="ex-results"></div>
+        </div>
+        <button type="button" class="suggest" id="ex-suggest">✨ Sugerir regras pelos exemplos</button>
+      </div>
+    </details>
+    <div class="field">
+      <label>Palavras obrigatórias</label>
+      <input name="terms" placeholder="ps5/playstation 5, slim" required>
+      <div class="help">Separe por vírgula: todas precisam aparecer. Use <code>/</code> para alternativas:
+        <code>ps5/playstation 5</code> aceita qualquer uma das duas.</div>
+    </div>
+    <div class="field">
+      <label>Palavras proibidas <span style="opacity:.7">(opcional)</span></label>
+      <input name="exclude" placeholder="capa, controle, jogo, película">
+      <div class="help">Se aparecer qualquer uma, a mensagem é ignorada. Bom para cortar acessórios.</div>
+    </div>
+    <div class="field">
+      <label>Preço máximo <span style="opacity:.7">(opcional)</span></label>
+      <input name="max_price" placeholder="3.500,00" inputmode="decimal">
+      <div class="help">Ofertas acima desse valor são ignoradas. Mensagens sem preço identificado continuam avisando.</div>
+    </div>
+    <div class="buttons">
+      <button type="button" class="ghost" id="pd-cancel">Cancelar</button>
+      <button type="submit" class="primary" id="pd-save">Salvar produto</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- modal de senha da configuração -->
+<!-- modal da busca no histórico -->
+<dialog id="scan-dialog">
+  <form method="dialog" id="scan-form">
+    <h2>Buscar no histórico</h2>
+    <p class="dlg-text">Procura ofertas que os canais já publicaram. O que for encontrado entra na lista como
+      <span class="badge muted">Histórico</span>, sem enviar aviso ao bot.</p>
+    <label>Quantos dias para trás?</label>
+    <div class="day-options" id="day-options">
+      <button type="button" data-days="1"><b>1</b><span>dia</span></button>
+      <button type="button" data-days="3"><b>3</b><span>dias</span></button>
+      <button type="button" data-days="7"><b>7</b><span>dias</span></button>
+      <button type="button" data-days="15"><b>15</b><span>dias</span></button>
+      <button type="button" data-days="30"><b>30</b><span>dias</span></button>
+    </div>
+    <div class="scan-summary" id="scan-summary"></div>
+    <div class="buttons">
+      <button type="button" class="ghost" id="scan-cancel">Cancelar</button>
+      <button type="submit" class="primary" id="scan-go">Buscar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="lock-dialog">
+  <form method="dialog" id="lock-form">
+    <div class="lock-icon">🔒</div>
+    <h2 id="lock-title">Configuração protegida</h2>
+    <p class="lock-text" id="lock-text">Digite a senha para acessar as credenciais do Telegram e do bot.</p>
+    <div class="field">
+      <label for="lock-pw">Senha</label>
+      <input id="lock-pw" type="password" autocomplete="current-password" required>
+    </div>
+    <div class="field hidden" id="lock-confirm-field">
+      <label for="lock-pw2">Repita a senha</label>
+      <input id="lock-pw2" type="password" autocomplete="new-password">
+    </div>
+    <div class="lock-error" id="lock-error"></div>
+    <div class="buttons">
+      <button type="button" class="ghost" id="lock-cancel">Voltar</button>
+      <button type="submit" class="primary" id="lock-submit">Entrar</button>
+    </div>
+    <p class="lock-foot" id="lock-foot">Esqueceu? Pare o app e rode <code>python main.py --reset-senha</code>.</p>
+  </form>
+</dialog>
+
+<dialog id="change-dialog">
+  <form method="dialog" id="change-form">
+    <h2>Trocar senha</h2>
+    <div class="field"><label>Senha atual</label><input name="current" type="password" autocomplete="current-password" required></div>
+    <div class="field"><label>Nova senha</label><input name="new" type="password" autocomplete="new-password" minlength="4" required></div>
+    <div class="field"><label>Repita a nova senha</label><input name="new2" type="password" autocomplete="new-password" required></div>
+    <div class="lock-error" id="change-error"></div>
+    <div class="buttons">
+      <button type="button" class="ghost" id="change-cancel">Cancelar</button>
+      <button type="submit" class="primary" id="change-submit">Salvar senha</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast"></div>
+<button id="back-to-top" class="back-top hidden" type="button" aria-label="Voltar ao início" title="Voltar ao início">↑</button>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+let state = null, products = [], channels = [], offers = [];
+let offerFilter = "", offerSearch = "", offerSort = "recent";
+let showIgnored = false;
+
+async function api(path, body, method) {
+  const headers = { "Content-Type": "application/json" };
+  const token = sessionStorage.getItem("settingsToken");
+  if (token) headers["X-Settings-Token"] = token;
+  const opts = body === undefined && !method ? { headers } : {
+    method: method || "POST", headers, body: JSON.stringify(body ?? {}),
+  };
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && data.locked) {
+    // sessão da configuração expirou: volta a pedir a senha
+    sessionStorage.removeItem("settingsToken");
+    clearSecrets();
+    if ($("#tab-setup").classList.contains("active")) { showTab("offers"); openLock("setup"); }
+  }
+  if (!res.ok) throw new Error(data.error || `Erro ${res.status}`);
+  return data;
+}
+
+function toast(msg, err = false) {
+  const t = $("#toast");
+  t.textContent = msg; t.className = "show" + (err ? " err" : "");
+  clearTimeout(t._h); t._h = setTimeout(() => t.className = "", 3200);
+}
+
+const backToTop = $("#back-to-top");
+function updateBackToTop() {
+  backToTop.classList.toggle("hidden", window.scrollY < 320);
+}
+window.addEventListener("scroll", updateBackToTop, { passive: true });
+backToTop.onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
+updateBackToTop();
+
+async function run(btn, fn) {
+  const label = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = "Aguarde…";
+  try { await fn(); } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; btn.innerHTML = label; }
+}
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const splitTerms = (s) => (s || "").split(",").map((t) => t.trim()).filter(Boolean);
+const money = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function fmtDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso), diff = (Date.now() - d) / 1000;
+  if (diff < 60) return "agora";
+  if (diff < 3600) return `há ${Math.floor(diff / 60)} min`;
+  if (diff < 86400) return `há ${Math.floor(diff / 3600)} h`;
+  return d.toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/* ---------- abas ---------- */
+async function showTab(name) {
+  if (name === "setup") {
+    const lock = await api("/api/settings/lock").catch(() => null);
+    if (!lock?.unlocked) return openLock(name, lock?.has_password);
+    loadConfig().catch(() => {});
+  }
+  $$("nav button").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  $$(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + name));
+  window.scrollTo({ top: 0 });
+  history.replaceState(null, "", name === "offers" ? location.pathname : "#" + name);
+}
+
+/* ---------- senha da configuração ---------- */
+let lockTarget = null, lockCreating = false;
+
+function openLock(target, hasPassword = true) {
+  lockTarget = target;
+  lockCreating = hasPassword === false;
+  $("#lock-title").textContent = lockCreating ? "Crie uma senha" : "Configuração protegida";
+  $("#lock-text").textContent = lockCreating
+    ? "Essa senha vai proteger as credenciais do Telegram e do bot. Você vai precisar dela sempre que abrir esta aba."
+    : "Digite a senha para acessar as credenciais do Telegram e do bot.";
+  $("#lock-submit").textContent = lockCreating ? "Criar senha" : "Entrar";
+  $("#lock-confirm-field").classList.toggle("hidden", !lockCreating);
+  $("#lock-foot").classList.toggle("hidden", lockCreating);
+  $("#lock-pw").autocomplete = lockCreating ? "new-password" : "current-password";
+  $("#lock-pw").value = $("#lock-pw2").value = "";
+  $("#lock-error").textContent = "";
+  if (!$("#lock-dialog").open) $("#lock-dialog").showModal();
+  $("#lock-pw").focus();
+}
+
+function lockError(msg, dialog = "#lock-dialog", box = "#lock-error") {
+  $(box).textContent = msg;
+  const form = $(dialog).querySelector("form");
+  form.classList.remove("shake"); void form.offsetWidth; form.classList.add("shake");
+}
+
+$("#lock-form").onsubmit = (e) => {
+  e.preventDefault();
+  const pw = $("#lock-pw").value;
+  if (lockCreating) {
+    if (pw.length < 4) return lockError("Use pelo menos 4 caracteres.");
+    if (pw !== $("#lock-pw2").value) return lockError("As senhas não são iguais.");
+  }
+  run($("#lock-submit"), async () => {
+    try {
+      const r = await api(lockCreating ? "/api/settings/setup" : "/api/settings/unlock", { password: pw });
+      sessionStorage.setItem("settingsToken", r.token);
+      $("#lock-dialog").close();
+      if (lockCreating) toast("Senha criada. Guarde-a bem!");
+      if (lockTarget) showTab(lockTarget);
+    } catch (err) {
+      $("#lock-pw").value = ""; $("#lock-pw").focus();
+      lockError(err.message);
+    }
+  });
+};
+$("#lock-cancel").onclick = () => $("#lock-dialog").close();
+
+function clearSecrets() {
+  ["#f-api-id", "#f-api-hash", "#f-token", "#f-phone", "#f-code", "#f-pw"].forEach((s) => $(s).value = "");
+}
+
+$("#relock").onclick = async () => {
+  await api("/api/settings/relock", {}).catch(() => {});
+  sessionStorage.removeItem("settingsToken");
+  clearSecrets(); showTab("offers"); toast("Configuração bloqueada.");
+};
+
+$("#change-pw").onclick = () => {
+  $("#change-form").reset(); $("#change-error").textContent = "";
+  $("#change-dialog").showModal(); $("#change-form").current.focus();
+};
+$("#change-cancel").onclick = () => $("#change-dialog").close();
+$("#change-form").onsubmit = (e) => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.new.value.length < 4) return lockError("A nova senha precisa ter pelo menos 4 caracteres.", "#change-dialog", "#change-error");
+  if (f.new.value !== f.new2.value) return lockError("As novas senhas não são iguais.", "#change-dialog", "#change-error");
+  run($("#change-submit"), async () => {
+    try {
+      const r = await api("/api/settings/change", { current: f.current.value, new: f.new.value });
+      sessionStorage.setItem("settingsToken", r.token);
+      $("#change-dialog").close(); toast("Senha alterada.");
+    } catch (err) { lockError(err.message, "#change-dialog", "#change-error"); }
+  });
+};
+$$("nav button").forEach((b) => b.onclick = () => showTab(b.dataset.tab));
+
+/* ---------- status ---------- */
+const LABELS = { ativo: "Monitorando", conectando: "Conectando…", parado: "Parado", erro: "Erro" };
+const setupReady = () => state && Object.values(state.setup).every(Boolean);
+
+async function refresh() {
+  try { state = await api("/api/status"); } catch { return; }
+  const m = state.monitor, s = state.setup;
+  $("#subtitle").textContent =
+    `${plural(state.products_active, "produto", "produtos")} · ${plural(state.channels_active, "canal", "canais")}`;
+  $("#pill").className = "pill " + m.state;
+  $("#pill-text").textContent = LABELS[m.state] || m.state;
+  document.body.classList.toggle("running", m.state === "ativo");
+  document.body.dataset.state = m.state;
+  const on = m.state === "ativo" || m.state === "conectando";
+  $("#toggle").textContent = on ? "Parar" : "Iniciar";
+  $("#toggle").classList.toggle("primary", !on);
+  $("#error-box").classList.toggle("hidden", !m.error);
+  $("#error-box").textContent = m.error ? "⚠️ " + m.error : "";
+
+  $("#s-total").textContent = state.offers_total;
+  $("#s-notified").textContent = state.offers_notified;
+  const ignoredButton = $("#toggle-ignored");
+  ignoredButton.textContent = `${showIgnored ? "Ocultar" : "Ver"} ignoradas (${state.offers_ignored})`;
+  ignoredButton.disabled = state.offers_ignored === 0 && !showIgnored;
+  $("#s-seen").textContent = m.messages_seen;
+  $("#s-since").textContent = m.state === "ativo" ? fmtDate(m.started_at) : "—";
+  if (!scanPoll) {  // busca iniciada em outra aba ou antes de recarregar a página
+    showScanProgress(m.scan);
+    $("#scan").disabled = !!m.scan;
+    $("#scan").textContent = m.scan ? "Buscando…" : "Buscar no histórico";
+  }
+
+  $("#step-api").classList.toggle("done", s.api);
+  $("#step-login").classList.toggle("done", s.session);
+  $("#step-bot").classList.toggle("done", s.bot && s.chat);
+  $("#login-ok").classList.toggle("hidden", !s.session);
+  $("#login-done").classList.toggle("hidden", !s.session);
+  if (s.session && !loginInProgress) $("#login-form").classList.add("hidden");
+  $("#chat-ok").classList.toggle("hidden", !s.chat);
+  const ready = setupReady();
+  $("#finish-title").textContent = ready ? (m.state === "ativo" ? "Radar ligado ✓" : "Tudo pronto!") : "Quase lá";
+  $("#finish-text").textContent = ready
+    ? (m.state === "ativo" ? "Novas ofertas chegarão no seu bot automaticamente." : "Inicie o monitor para começar a receber ofertas.")
+    : "Conclua os passos acima para começar.";
+  $("#finish-start").disabled = !ready || m.state === "ativo";
+  return state;
+}
+
+/* ---------- ofertas ---------- */
+async function loadOffers() {
+  offers = await api(`/api/offers${showIgnored ? "?include_ignored=1" : ""}`).catch(() => []);
+  renderOffers();
+}
+
+function renderOffers() {
+  const names = [...new Set(products.map((p) => p.name))];
+  const filtersKey = names.join("|") + offerFilter;
+  if (renderOffers.fkey !== filtersKey) {
+    renderOffers.fkey = filtersKey;
+    const search = $("#offer-search")?.value ?? "";
+    $("#filters").innerHTML =
+      `<input id="offer-search" type="search" placeholder="Buscar nas ofertas…" value="${esc(search)}">` +
+      `<select id="offer-sort" aria-label="Ordenar ofertas">
+        <option value="recent">Mais recentes</option>
+        <option value="price">Menor preço</option>
+      </select>` +
+      `<div class="fchips">` + [["", "Todos"], ...names.map((n) => [n, n])].map(([v, l]) =>
+        `<button class="fchip ${offerFilter === v ? "active" : ""}" data-f="${esc(v)}">${esc(l)}</button>`).join("") + `</div>`;
+    $("#offer-sort").value = offerSort;
+    $("#offer-sort").onchange = (event) => { offerSort = event.currentTarget.value; renderOffers(); };
+    $$("#filters .fchip").forEach((b) => b.onclick = () => { offerFilter = b.dataset.f; renderOffers(); renderChart(); });
+    $("#offer-search").oninput = (e) => { offerSearch = e.target.value.toLowerCase(); renderOffers(); };
+  }
+
+  const list = offers.filter((o) =>
+    (!offerFilter || o.products.split(", ").includes(offerFilter)) &&
+    (!offerSearch || (o.text + o.channel).toLowerCase().includes(offerSearch)));
+  if (offerSort === "price") {
+    list.sort((a, b) => {
+      const aHasPrice = a.price_value !== null && Number.isFinite(Number(a.price_value));
+      const bHasPrice = b.price_value !== null && Number.isFinite(Number(b.price_value));
+      if (aHasPrice !== bHasPrice) return aHasPrice ? -1 : 1;
+      if (aHasPrice && Number(a.price_value) !== Number(b.price_value)) {
+        return Number(a.price_value) - Number(b.price_value);
+      }
+      return new Date(b.posted_at || b.found_at) - new Date(a.posted_at || a.found_at);
+    });
+  }
+
+  const key = JSON.stringify([offerSort, list.map((o) => [o.channel, o.message_id, o.notified, o.ignored])]) + setupReady() + offers.length;
+  if (key === renderOffers.key) return;
+  renderOffers.key = key;
+
+  const box = $("#offers");
+  if (!list.length) {
+    const ready = setupReady();
+    box.innerHTML = offers.length
+      ? `<div class="card empty"><h3>Nada com esse filtro</h3><div>Tente outro produto ou limpe a busca.</div></div>`
+      : state?.offers_ignored && !showIgnored
+        ? `<div class="card empty"><h3>Nenhuma oferta visível</h3>
+            <div>As ofertas ignoradas não entram nos totais nem nos gráficos.</div>
+            <p><button class="small" id="empty-show-ignored">Ver ignoradas (${state.offers_ignored})</button></p></div>`
+      : `<div class="card empty"><div class="big">📡</div>
+          <h3>Nenhuma oferta ainda</h3>
+          <div>${ready ? "Assim que um dos canais publicar um produto da sua lista, ele aparece aqui."
+                       : "Termine a configuração para começar a monitorar."}</div>
+          ${ready ? "" : `<p><button class="primary" onclick="showTab('setup')">Configurar agora</button></p>`}</div>`;
+    $("#empty-show-ignored")?.addEventListener("click", () => $("#toggle-ignored").click());
+    return;
+  }
+  box.innerHTML = list.map((o) => `
+    <div class="card offer" data-offer-channel="${esc(o.channel)}" data-offer-id="${o.message_id}">
+      <div class="info">
+        <div class="top">
+          <div class="price ${o.price ? "" : "none"}">${esc(o.price || "Preço não identificado")}</div>
+          ${o.products.split(", ").map((p) => `<span class="tag">${esc(p)}</span>`).join("")}
+        </div>
+        <div class="meta">
+          <span>${fmtDate(o.posted_at || o.found_at)}</span><span>·</span><span>@${esc(o.channel)}</span>
+          ${o.ignored ? `<span class="badge muted">${o.ignored_by === "manual" ? "Arquivada manualmente" : "Arquivada automaticamente"}</span>` : ""}
+          ${o.notified ? '<span class="badge ok">Notificada</span>' : '<span class="badge muted">Histórico</span>'}
+        </div>
+      </div>
+      <div class="text" title="Toque para expandir">${esc(o.text)}</div>
+      <div class="actions">
+        ${o.link ? `<a class="btn primary small" href="${esc(o.link)}" target="_blank" rel="noopener">Comprar</a>` : ""}
+        <a class="btn small" href="https://t.me/${esc(o.channel)}/${o.message_id}" target="_blank" rel="noopener">Ver post</a>
+        ${o.ignored ? "" : `<button class="small ghost danger" data-ignore-offer="${esc(o.channel)}" data-message-id="${o.message_id}">Ignorar</button>`}
+        ${o.ignored ? `<button class="small ghost" data-restore-offer="${esc(o.channel)}" data-message-id="${o.message_id}">Restaurar</button>` : ""}
+        ${o.ignored ? "" : `<button class="small" data-forward-offer="${esc(o.channel)}" data-message-id="${o.message_id}">Enviar ao Telegram</button>`}
+      </div>
+    </div>`).join("");
+  box.querySelectorAll(".text").forEach((t) => t.onclick = () => t.classList.toggle("open"));
+  box.querySelectorAll("[data-forward-offer]").forEach((button) => button.onclick = (event) => {
+    const target = event.currentTarget;
+    run(target, async () => {
+      await api(`/api/offers/${encodeURIComponent(target.dataset.forwardOffer)}/${target.dataset.messageId}/forward`, {});
+      toast("Oferta enviada ao Telegram.");
+    });
+  });
+  box.querySelectorAll("[data-ignore-offer], [data-restore-offer]").forEach((button) => button.onclick = (event) => {
+    const target = event.currentTarget;
+    const ignored = target.hasAttribute("data-ignore-offer");
+    run(target, async () => {
+      await api(`/api/offers/${encodeURIComponent(target.dataset.ignoreOffer || target.dataset.restoreOffer)}/${target.dataset.messageId}`,
+        { ignored }, "PUT");
+      toast(ignored ? "Oferta ignorada: removida dos totais e gráficos." : "Oferta restaurada.");
+      await refresh(); await loadOffers(); await loadChart();
+    });
+  });
+}
+
+$("#toggle-ignored").onclick = async (event) => {
+  const button = event.currentTarget;
+  const previous = showIgnored;
+  showIgnored = !showIgnored;
+  button.disabled = true;
+  try {
+    offers = await api(`/api/offers${showIgnored ? "?include_ignored=1" : ""}`);
+    renderOffers();
+    await refresh();
+  } catch (error) {
+    showIgnored = previous;
+    toast(error.message, true);
+  } finally {
+    button.textContent = `${showIgnored ? "Ocultar" : "Ver"} ignoradas (${state?.offers_ignored || 0})`;
+    button.disabled = state?.offers_ignored === 0 && !showIgnored;
+  }
+};
+
+/* ---------- produtos ---------- */
+async function loadProducts() {
+  products = await api("/api/products").catch(() => []);
+  $("#n-products").textContent = products.filter((p) => p.enabled).length;
+  const counts = {};
+  offers.forEach((o) => o.products.split(", ").forEach((p) => counts[p] = (counts[p] || 0) + 1));
+  $("#products").innerHTML = products.map((p) => `
+    <div class="card product ${p.enabled ? "" : "off"}">
+      <div class="head">
+        <h3>${esc(p.name)}</h3>
+        <label class="switch" title="${p.enabled ? "Ativo" : "Pausado"}">
+          <input type="checkbox" ${p.enabled ? "checked" : ""} data-toggle-product="${p.id}"><span></span>
+        </label>
+      </div>
+      <div>
+        <div class="group-label">Precisa ter</div>
+        <div class="terms">${splitTerms(p.terms).map((t) => `<span class="term req">${esc(t.replaceAll("/", " ou "))}</span>`).join("")}</div>
+      </div>
+      ${splitTerms(p.exclude).length ? `<div>
+        <div class="group-label">Ignorar se tiver</div>
+        <div class="terms">${splitTerms(p.exclude).map((t) => `<span class="term exc">${esc(t)}</span>`).join("")}</div>
+      </div>` : ""}
+      ${p.examples?.length ? `<div class="ex-badge ${p.examples_failing ? "bad" : ""}">${p.examples_failing
+          ? `⚠️ ${plural(p.examples_failing, "exemplo não bate", "exemplos não batem")} com as regras`
+          : `✓ ${plural(p.examples.length, "exemplo salvo", "exemplos salvos")}, todos certos`}</div>` : ""}
+      <div class="foot">
+        <span>${p.max_price ? "Até " + money(p.max_price) + " · " : ""}${plural(counts[p.name] || 0, "oferta", "ofertas")}</span>
+        <button class="small ghost" data-edit-product="${p.id}">Editar</button>
+        <button class="small ghost danger" data-del-product="${p.id}">Excluir</button>
+      </div>
+    </div>`).join("") +
+    `<button class="add-card" id="add-product"><b>+</b>Adicionar produto</button>`;
+
+  $("#add-product").onclick = () => openProduct();
+  $$("[data-edit-product]").forEach((b) => b.onclick = () => openProduct(products.find((p) => p.id == b.dataset.editProduct)));
+  $$("[data-del-product]").forEach((b) => b.onclick = async () => {
+    const p = products.find((x) => x.id == b.dataset.delProduct);
+    if (!confirm(`Excluir “${p.name}”? As ofertas já encontradas continuam na lista.`)) return;
+    await api(`/api/products/${p.id}`, {}, "DELETE").catch((e) => toast(e.message, true));
+    toast("Produto excluído."); await loadProducts(); refresh();
+  });
+  $$("[data-toggle-product]").forEach((i) => i.onchange = async () => {
+    const p = products.find((x) => x.id == i.dataset.toggleProduct);
+    await api(`/api/products/${p.id}`, { ...p, enabled: i.checked }, "PUT").catch((e) => toast(e.message, true));
+    toast(i.checked ? `${p.name} ativado.` : `${p.name} pausado.`); await loadProducts(); refresh();
+  });
+  renderOffers();
+}
+
+let editing = null;
+/* exemplos de mensagens do produto em edição */
+let pdExamples = [], pdChecks = [], checkTimer = null;
+
+function scheduleCheck() { clearTimeout(checkTimer); checkTimer = setTimeout(checkExamples, 250); }
+
+async function checkExamples() {
+  const f = $("#product-form");
+  if (!pdExamples.length) { pdChecks = []; return renderExamples(); }
+  pdChecks = await api("/api/products/check", {
+    rules: { terms: f.terms.value, exclude: f.exclude.value, max_price: f.max_price.value },
+    examples: pdExamples,
+  }).catch(() => []);
+  renderExamples();
+}
+
+function renderExamples() {
+  const total = pdExamples.length, right = pdChecks.filter((c) => c.agrees).length;
+  const score = $("#ex-score");
+  score.classList.toggle("hidden", !total || pdChecks.length !== total);
+  score.className = "ex-score" + (!total || pdChecks.length !== total ? " hidden" : right === total ? " ok" : " bad");
+  score.textContent = right === total ? `✓ ${total}/${total} certos` : `${right}/${total} certos`;
+
+  $("#ex-list").innerHTML = pdExamples.map((ex, i) => {
+    const c = pdChecks[i];
+    let status = "";
+    if (c) status = c.agrees
+      ? (c.match ? "✓ Avisaria" : "✓ Ignoraria")
+      : (ex.should_match ? `⚠️ Não avisaria: ${c.reason}` : "⚠️ Avisaria, mas não devia");
+    return `<div class="ex-item ${c ? (c.agrees ? "ok" : "bad") : ""}">
+      <div class="ex-text" title="Toque para expandir">${esc(ex.text)}</div>
+      <div class="ex-foot">
+        <div class="seg">
+          <button type="button" class="${ex.should_match ? "on yes" : ""}" data-ex-set="${i}" data-v="1">Deve avisar</button>
+          <button type="button" class="${ex.should_match ? "" : "on no"}" data-ex-set="${i}" data-v="0">Não deve</button>
+        </div>
+        <span class="ex-status ${c && c.agrees && !c.match ? "ignore" : ""}">${esc(status)}</span>
+        <button type="button" class="icon ghost danger" title="Remover exemplo" data-ex-rm="${i}">✕</button>
+      </div>
+    </div>`;
+  }).join("");
+  $$("#ex-list .ex-text").forEach((t) => t.onclick = () => t.classList.toggle("open"));
+  $$("[data-ex-set]").forEach((b) => b.onclick = () => {
+    pdExamples[b.dataset.exSet].should_match = b.dataset.v === "1"; checkExamples();
+  });
+  $$("[data-ex-rm]").forEach((b) => b.onclick = () => { pdExamples.splice(Number(b.dataset.exRm), 1); checkExamples(); });
+}
+
+function addExample(text, shouldMatch) {
+  text = (text || "").trim();
+  if (!text) return toast("Cole uma mensagem primeiro.", true);
+  if (pdExamples.some((e) => e.text === text)) return toast("Esse exemplo já está na lista.", true);
+  pdExamples.push({ text, should_match: shouldMatch });
+  checkExamples();
+  return true;
+}
+$("#ex-add-yes").onclick = () => { if (addExample($("#ex-new").value, true)) $("#ex-new").value = ""; };
+$("#ex-add-no").onclick = () => { if (addExample($("#ex-new").value, false)) $("#ex-new").value = ""; };
+
+$("#ex-search-toggle").onclick = () => {
+  const box = $("#ex-search");
+  box.classList.toggle("hidden");
+  if (!box.classList.contains("hidden")) {
+    if (!$("#ex-q").value) $("#ex-q").value = $("#product-form").name.value;
+    $("#ex-q").focus();
+  }
+};
+async function searchChannels() {
+  const q = $("#ex-q").value.trim();
+  if (!q) return $("#ex-q").focus();
+  const box = $("#ex-results");
+  box.innerHTML = `<div class="ex-empty"><span class="spinner"></span> Procurando nos canais…</div>`;
+  try {
+    const list = await api("/api/messages/search", { q });
+    if (!list.length) { box.innerHTML = `<div class="ex-empty">Nenhuma mensagem com “${esc(q)}” nos canais.</div>`; return; }
+    box.innerHTML = list.map((m, i) => `
+      <div class="ex-result">
+        <div class="ex-meta">@${esc(m.channel)} · ${fmtDate(m.date)}</div>
+        <div class="ex-text">${esc(m.text)}</div>
+        <div class="ex-add-btns" data-r="${i}">
+          <button type="button" class="small ex-yes" data-r-add="1">＋ Deve avisar</button>
+          <button type="button" class="small ex-no" data-r-add="0">＋ Não deve</button>
+        </div>
+      </div>`).join("");
+    box.querySelectorAll(".ex-text").forEach((t) => t.onclick = () => t.classList.toggle("open"));
+    box.querySelectorAll("[data-r-add]").forEach((b) => b.onclick = () => {
+      const row = b.parentElement, m = list[row.dataset.r];
+      if (addExample(m.text, b.dataset.rAdd === "1"))
+        row.innerHTML = `<span class="ex-added">${b.dataset.rAdd === "1" ? "✓ Adicionado como “Deve avisar”" : "✓ Adicionado como “Não deve”"}</span>`;
+    });
+  } catch (err) {
+    box.innerHTML = `<div class="ex-empty warn">⚠️ ${esc(err.message)}</div>`;
+  }
+}
+$("#ex-q-go").onclick = searchChannels;
+$("#ex-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); searchChannels(); } });
+
+$("#ex-suggest").onclick = (e) => run(e.currentTarget, async () => {
+  const f = $("#product-form");
+  const r = await api("/api/products/suggest", { examples: pdExamples });
+  f.terms.value = r.terms;
+  const exclude = splitTerms(f.exclude.value);
+  r.exclude_add.forEach((t) => { if (!exclude.some((x) => normalizeText(x) === t)) exclude.push(t); });
+  f.exclude.value = exclude.join(", ");
+  if (!f.name.value.trim()) f.name.value = r.terms.split(",")[0].replace(/\b\w/g, (c) => c.toUpperCase());
+  await checkExamples();
+  const wrong = pdChecks.filter((c) => !c.agrees).length;
+  toast(wrong ? `Regras sugeridas, mas ${plural(wrong, "exemplo ainda não bate", "exemplos ainda não batem")}.`
+              : "Regras sugeridas: todos os exemplos batem!");
+});
+
+function normalizeText(text) {
+  return (text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function openProduct(p = null) {
+  editing = p;
+  const f = $("#product-form");
+  $("#pd-title").textContent = p ? "Editar produto" : "Novo produto";
+  f.name.value = p?.name || "";
+  f.terms.value = p?.terms || "";
+  f.exclude.value = p?.exclude || "";
+  f.max_price.value = p?.max_price ? p.max_price.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "";
+  pdExamples = (p?.examples || []).map((e) => ({ text: e.text, should_match: e.should_match }));
+  pdChecks = [];
+  $("#ex-new").value = ""; $("#ex-q").value = ""; $("#ex-results").innerHTML = "";
+  $("#ex-search").classList.add("hidden");
+  renderExamples(); checkExamples();
+  $("#product-dialog").showModal();
+  f.name.focus();
+}
+["terms", "exclude", "max_price"].forEach((n) => $("#product-form")[n].addEventListener("input", scheduleCheck));
+$("#pd-cancel").onclick = () => $("#product-dialog").close();
+$("#product-form").onsubmit = (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const body = { name: f.name.value, terms: f.terms.value, exclude: f.exclude.value,
+                 max_price: f.max_price.value, examples: pdExamples, enabled: editing ? !!editing.enabled : true };
+  run($("#pd-save"), async () => {
+    await (editing ? api(`/api/products/${editing.id}`, body, "PUT") : api("/api/products", body));
+    $("#product-dialog").close();
+    toast(editing ? "Produto atualizado." : "Produto adicionado.");
+    await loadProducts(); refresh();
+  });
+};
+
+/* ---------- canais ---------- */
+async function loadChannels() {
+  channels = await api("/api/channels").catch(() => []);
+  $("#n-channels").textContent = channels.filter((c) => c.enabled).length;
+  const running = state?.monitor.state === "ativo";
+  if (!channels.length) {
+    $("#channels").innerHTML = `<div class="empty"><div class="big">📣</div><h3>Nenhum canal</h3><div>Adicione os canais de promoção que você quer acompanhar.</div></div>`;
+    return;
+  }
+  $("#channels").innerHTML = channels.map((c) => {
+    let dot = "", sub = "Aguardando o monitor iniciar", cls = "";
+    if (!c.enabled) { sub = "Pausado"; }
+    else if (c.status?.ok) { dot = "ok"; sub = running ? `${c.status.title} · monitorando` : c.status.title; }
+    else if (c.status && !c.status.ok) { dot = "err"; sub = c.status.error; cls = "err"; }
+    else if (state?.monitor.state === "conectando") { dot = "warn"; sub = "Conectando…"; }
+    return `<div class="channel ${c.enabled ? "" : "off"}">
+      <span class="dot ${dot}"></span>
+      <div class="info">
+        <div class="name"><a href="https://t.me/${esc(c.username)}" target="_blank" rel="noopener">@${esc(c.username)}</a></div>
+        <div class="sub ${cls}">${esc(sub)}</div>
+      </div>
+      <label class="switch" title="${c.enabled ? "Ativo" : "Pausado"}">
+        <input type="checkbox" ${c.enabled ? "checked" : ""} data-toggle-channel="${esc(c.username)}"><span></span>
+      </label>
+      <button class="icon ghost danger" title="Remover" data-del-channel="${esc(c.username)}">✕</button>
+    </div>`;
+  }).join("");
+  $$("[data-toggle-channel]").forEach((i) => i.onchange = async () => {
+    await api(`/api/channels/${i.dataset.toggleChannel}`, { enabled: i.checked }, "PUT").catch((e) => toast(e.message, true));
+    await refresh(); loadChannels();
+  });
+  $$("[data-del-channel]").forEach((b) => b.onclick = async () => {
+    if (!confirm(`Parar de monitorar @${b.dataset.delChannel}?`)) return;
+    await api(`/api/channels/${b.dataset.delChannel}`, {}, "DELETE").catch((e) => toast(e.message, true));
+    toast("Canal removido."); await refresh(); loadChannels();
+  });
+}
+
+async function addChannel() {
+  const input = $("#f-new-channel");
+  if (!input.value.trim()) return input.focus();
+  await run($("#add-channel"), async () => {
+    const r = await api("/api/channels", { username: input.value });
+    input.value = "";
+    toast(`@${r.username} adicionado.`); await refresh(); loadChannels();
+  });
+}
+$("#add-channel").onclick = addChannel;
+$("#f-new-channel").addEventListener("keydown", (e) => { if (e.key === "Enter") addChannel(); });
+
+/* ---------- ações do monitor ---------- */
+async function toggleMonitor() {
+  const on = ["ativo", "conectando"].includes(state?.monitor.state);
+  if (!on && !setupReady()) { showTab("setup"); return toast("Conclua a configuração primeiro.", true); }
+  if (!on && !state.channels_active) { showTab("channels"); return toast("Adicione pelo menos um canal.", true); }
+  await api(on ? "/api/monitor/stop" : "/api/monitor/start", {});
+  toast(on ? "Monitor parado." : "Iniciando monitor…");
+  setTimeout(tick, 300);
+}
+$("#toggle").onclick = (e) => run(e.currentTarget, toggleMonitor);
+$("#finish-start").onclick = (e) => run(e.currentTarget, async () => { await toggleMonitor(); showTab("offers"); });
+/* ---------- gráfico de preços ---------- */
+// Paleta categórica (modo escuro) validada contra a superfície #161922: cor fixa por produto, nunca por posição.
+const SERIES = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+const OTHER_COLOR = "#8a93a6";
+let chartData = { points: [], without_price: 0 }, chartKey = "";
+
+const brl = (v) => "R$ " + v.toLocaleString("pt-BR", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const pct = (v) => (v > 0 ? "+" : "") + v.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
+const fmtDay = (t) => new Date(t).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+const fmtFull = (t) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+function productColor(name) {
+  const i = products.findIndex((p) => p.name === name);
+  return i >= 0 && i < SERIES.length ? SERIES[i] : OTHER_COLOR;
+}
+
+function changeInfo(pt) {
+  if (!pt.prev) return { cls: "flat", txt: "primeira oferta do período" };
+  const d = pt.v - pt.prev.v, r = (d / pt.prev.v) * 100;
+  if (Math.abs(d) < 0.01) return { cls: "flat", txt: "= mesmo preço da anterior" };
+  return d < 0
+    ? { cls: "down", txt: `▼ ${brl(-d)} (${pct(r)}) vs anterior` }
+    : { cls: "up", txt: `▲ ${brl(d)} (${pct(r)}) vs anterior` };
+}
+
+function setPeriod(days, reload = true) {
+  scanDays = days; localStorage.setItem("scanDays", days);
+  $$("#chart-period button").forEach((b) => b.classList.toggle("on", Number(b.dataset.d) === days));
+  if (reload) loadChart();
+}
+$$("#chart-period button").forEach((b) => b.onclick = () => setPeriod(Number(b.dataset.d)));
+
+async function loadChart() {
+  chartData = await api(`/api/prices?days=${scanDays}`).catch(() => chartData);
+  renderChart();
+}
+
+function chartSeries() {
+  const map = new Map();
+  for (const pt of chartData.points) {
+    for (const name of pt.products.split(", ")) {
+      if (offerFilter && name !== offerFilter) continue;
+      if (!map.has(name)) map.set(name, []);
+      map.get(name).push({ ...pt, name, t: new Date(pt.at).getTime(), v: pt.price_value });
+    }
+  }
+  const order = (n) => { const i = products.findIndex((p) => p.name === n); return i < 0 ? 999 : i; };
+  return [...map.entries()].sort((a, b) => order(a[0]) - order(b[0])).map(([name, pts]) => {
+    pts.sort((a, b) => a.t - b.t);
+    pts.forEach((p, i) => { p.prev = pts[i - 1]; });
+    return { name, color: productColor(name), pts };
+  });
+}
+
+function niceStep(raw) {
+  const pow = 10 ** Math.floor(Math.log10(raw)), n = raw / pow;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * pow;
+}
+
+async function openChartOffer(point) {
+  try {
+    let offer = offers.find((item) =>
+      item.channel === point.channel && Number(item.message_id) === Number(point.message_id));
+    if (!offer) {
+      offer = await api(`/api/offers/${encodeURIComponent(point.channel)}/${point.message_id}`);
+      offers.push(offer);
+    }
+
+    offerFilter = "";
+    offerSearch = "";
+    const search = $("#offer-search");
+    if (search) search.value = "";
+    renderOffers();
+    const card = [...$("#offers").querySelectorAll(".card.offer")].find((item) =>
+      item.dataset.offerChannel === offer.channel &&
+      Number(item.dataset.offerId) === Number(offer.message_id));
+    if (!card) throw new Error("Não foi possível localizar a oferta na lista.");
+
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    card.classList.remove("offer-highlight");
+    void card.offsetWidth;
+    card.classList.add("offer-highlight");
+    setTimeout(() => card.classList.remove("offer-highlight"), 6000);
+    renderChart();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function renderChart(force = false) {
+  $$("#chart-period button").forEach((b) => b.classList.toggle("on", Number(b.dataset.d) === scanDays));
+  $("#chart-sub").textContent = `${offerFilter || "Todos os produtos"} · últimos ${plural(scanDays, "dia", "dias")}`;
+  const series = chartSeries(), box = $("#chart-box"), svg = $("#chart-svg");
+  const W = Math.round(box.clientWidth), mobile = W < 560;
+  const key = JSON.stringify([series.map((s) => [s.name, s.pts.map((p) => [p.t, p.v])]), W, scanDays, offerFilter]);
+  if (!force && key === chartKey) return;
+  chartKey = key;
+  $("#chart-tip").classList.add("hidden");
+
+  const total = series.reduce((n, s) => n + s.pts.length, 0);
+  const chartNotes = [];
+  if (chartData.without_price) {
+    chartNotes.push(`${plural(chartData.without_price, "oferta sem preço identificado não aparece", "ofertas sem preço identificado não aparecem")} no gráfico.`);
+  }
+  if (series.length) chartNotes.push("Clique em um ponto para abrir a oferta.");
+  $("#chart-foot").textContent = chartNotes.join(" ");
+
+  if (!total) {
+    svg.innerHTML = ""; svg.removeAttribute("viewBox"); svg.style.height = "0";
+    $("#chart-stats").innerHTML = `<div class="chart-empty" style="width:100%"><b>Sem preços nos últimos ${plural(scanDays, "dia", "dias")}</b>
+      ${offerFilter ? `Nenhuma oferta de ${esc(offerFilter)} com preço nesse período.` : "Nenhuma oferta com preço nesse período."}
+      Use <a href="#" id="chart-scan">Buscar no histórico</a> para carregar dias anteriores.</div>`;
+    $("#chart-scan").onclick = (e) => { e.preventDefault(); $("#scan").click(); };
+    $("#chart-table").innerHTML = "";
+    $("#chart-table-wrap").classList.add("hidden");
+    return;
+  }
+  $("#chart-table-wrap").classList.remove("hidden");
+  svg.style.height = "";
+
+  // ----- resumo: com um produto, números de destaque; com vários, a legenda
+  if (series.length === 1) {
+    const s = series[0], last = s.pts.at(-1), first = s.pts[0];
+    const min = s.pts.reduce((a, b) => (b.v < a.v ? b : a)), max = s.pts.reduce((a, b) => (b.v > a.v ? b : a));
+    const ch = changeInfo(last), period = ((last.v - first.v) / first.v) * 100;
+    $("#chart-stats").innerHTML = `
+      <div class="cstat"><div class="k">Último preço</div><div class="v">${brl(last.v)}<span class="d ${ch.cls}">${last.prev ? esc(ch.txt.split(" vs")[0]) : ""}</span></div></div>
+      <div class="cstat"><div class="k">Menor</div><div class="v">${brl(min.v)} <span class="d flat">${fmtDay(min.t)}</span></div></div>
+      <div class="cstat"><div class="k">Maior</div><div class="v">${brl(max.v)} <span class="d flat">${fmtDay(max.t)}</span></div></div>
+      ${s.pts.length > 1 ? `<div class="cstat"><div class="k">No período</div><div class="v"><span class="${period < 0 ? "down" : period > 0 ? "up" : "flat"}">${period < 0 ? "▼" : period > 0 ? "▲" : "="} ${pct(period)}</span></div></div>` : ""}`;
+  } else {
+    $("#chart-stats").innerHTML = series.map((s) => {
+      const min = Math.min(...s.pts.map((p) => p.v));
+      return `<div class="legend-item"><span class="sw" style="background:${s.color}"></span>
+        <b>${esc(s.name)}</b><span class="m">último ${brl(s.pts.at(-1).v)} · menor ${brl(min)}</span></div>`;
+    }).join("");
+  }
+
+  // ----- escalas
+  const directLabels = !mobile && series.length >= 2 && series.length <= 4;
+  const H = mobile ? 210 : 260;
+  const m = { l: 66, r: directLabels ? 142 : 14, t: 18, b: 26 };
+  const now = Date.now(), t0 = now - scanDays * 86400000;
+  const vals = series.flatMap((s) => s.pts.map((p) => p.v));
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < hi * 0.02) { lo -= hi * 0.05; hi += hi * 0.05; }
+  const step = niceStep((hi - lo) / (mobile ? 3 : 4));
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const X = (t) => m.l + ((t - t0) / (now - t0)) * (W - m.l - m.r);
+  const Y = (v) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+
+  let g = "";
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}"/>
+          <text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${brl(Math.round(v))}</text>`;
+  }
+  g += `<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}"/>`;
+  const nTicks = mobile ? 3 : 5;
+  for (let i = 0; i <= nTicks; i++) {
+    const t = t0 + ((now - t0) * i) / nTicks;
+    const label = scanDays === 1 ? new Date(t).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : fmtDay(t);
+    g += `<text x="${X(t)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === nTicks ? "end" : "middle"}">${label}</text>`;
+  }
+
+  // ----- linhas, pontos e rótulos seletivos (menor preço; nome no fim da linha)
+  const ends = [];
+  for (const s of series) {
+    if (s.pts.length > 1) g += `<path class="line" stroke="${s.color}" d="${s.pts.map((p, i) => `${i ? "L" : "M"}${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join("")}"/>`;
+    g += s.pts.map((p) => `<circle class="dot" cx="${X(p.t)}" cy="${Y(p.v)}" r="4.5" fill="${s.color}"/>`).join("");
+    if (!mobile && s.pts.length > 1 && series.length <= 2) {
+      const min = s.pts.reduce((a, b) => (b.v < a.v ? b : a));
+      const below = Y(min.v) < H - m.b - 22;
+      const anchor = X(min.t) < m.l + 60 ? "start" : X(min.t) > W - m.r - 60 ? "end" : "middle";
+      g += `<text class="note" x="${X(min.t)}" y="${Y(min.v) + (below ? 18 : -10)}" text-anchor="${anchor}">menor ${brl(min.v)}</text>`;
+    }
+    const last = s.pts.at(-1);
+    ends.push({ y: Y(last.v), x: X(last.t), name: s.name, color: s.color });
+  }
+  if (directLabels) {
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 15);
+    g += ends.map((e) => `<text class="lbl" x="${W - m.r + 10}" y="${e.y + 4}">${esc(e.name.length > 19 ? e.name.slice(0, 18) + "…" : e.name)}</text>`).join("");
+  }
+  g += `<line class="cross hidden" id="c-cross" y1="${m.t}" y2="${H - m.b}"/><circle class="ring hidden" id="c-ring" r="7"/>
+        <rect id="c-hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/>`;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.style.height = H + "px";
+  svg.innerHTML = g;
+
+  // ----- hover: o ponto mais próximo do ponteiro (mouse ou dedo)
+  const all = series.flatMap((s) => s.pts.map((p) => ({ p, s, x: X(p.t), y: Y(p.v) })));
+  const tip = $("#chart-tip"), cross = $("#c-cross"), ring = $("#c-ring");
+  const show = (ev) => {
+    const near = nearest(ev);
+    cross.setAttribute("x1", near.x); cross.setAttribute("x2", near.x); cross.classList.remove("hidden");
+    ring.setAttribute("cx", near.x); ring.setAttribute("cy", near.y); ring.setAttribute("stroke", near.s.color); ring.classList.remove("hidden");
+    const ch = changeInfo(near.p);
+    tip.replaceChildren();
+    const price = document.createElement("strong"); price.textContent = brl(near.p.v);
+    const who = document.createElement("div"); who.className = "who";
+    const sw = document.createElement("i"); sw.style.background = near.s.color;
+    who.append(sw, document.createTextNode(near.s.name));
+    const delta = document.createElement("div"); delta.className = ch.cls; delta.textContent = ch.txt;
+    const meta = document.createElement("div"); meta.textContent = `@${near.p.channel} · ${fmtFull(near.p.t)}`;
+    tip.append(price, who, delta, meta);
+    tip.classList.remove("hidden");
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let left = near.x + 14, top = near.y - th - 10;
+    if (left + tw > W) left = near.x - tw - 14;
+    if (left < 0) left = 4;
+    if (top < 0) top = near.y + 14;
+    tip.style.left = left + "px"; tip.style.top = top + "px";
+  };
+  const nearest = (ev) => {
+    const r = svg.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
+    return all.reduce((a, b) =>
+      Math.hypot(b.x - px, (b.y - py) * 0.6) < Math.hypot(a.x - px, (a.y - py) * 0.6) ? b : a);
+  };
+  const hide = () => { tip.classList.add("hidden"); cross.classList.add("hidden"); ring.classList.add("hidden"); };
+  svg.onpointermove = show; svg.onpointerdown = show; svg.onpointerleave = hide;
+  svg.onclick = (ev) => {
+    const r = svg.getBoundingClientRect(), near = nearest(ev);
+    if (Math.hypot(near.x - (ev.clientX - r.left), near.y - (ev.clientY - r.top)) <= 24) {
+      openChartOffer(near.p);
+    }
+  };
+
+  // ----- tabela (mesmos dados, acessível sem o gráfico)
+  const rows = series.flatMap((s) => s.pts).sort((a, b) => b.t - a.t);
+  $("#chart-table").innerHTML = `<div class="scroll"><table>
+    <thead><tr><th>Data</th><th>Produto</th><th style="text-align:right">Preço</th><th>Variação</th><th>Canal</th></tr></thead>
+    <tbody>${rows.map((p) => { const ch = changeInfo(p); return `<tr><td>${fmtFull(p.t)}</td><td>${esc(p.name)}</td>
+      <td class="num">${brl(p.v)}</td><td class="${ch.cls}">${p.prev ? esc(ch.txt.replace(" vs anterior", "")) : "—"}</td>
+      <td>@${esc(p.channel)}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => renderChart(true), 150); });
+
+/* ---------- busca no histórico ---------- */
+let scanDays = Number(localStorage.getItem("scanDays")) || 3;
+let scanPoll = null;
+
+function updateScanSummary() {
+  $$("#day-options button").forEach((b) => b.classList.toggle("active", Number(b.dataset.days) === scanDays));
+  const since = new Date(Date.now() - scanDays * 86400000)
+    .toLocaleString("pt-BR", { day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
+  const active = state?.monitor.state === "ativo";
+  const n = state?.monitor.listening || state?.channels_active || 0;
+  const box = $("#scan-summary");
+  box.classList.toggle("warn", !active);
+  box.innerHTML = active
+    ? `Vai procurar em <strong>${plural(n, "canal", "canais")}</strong> tudo o que foi publicado desde <strong>${since}</strong>.`
+      + (scanDays >= 15 ? "<br>Buscas longas podem levar alguns minutos." : "")
+    : "⚠️ O monitor precisa estar ligado para buscar no histórico.";
+  $("#scan-go").disabled = !active;
+}
+
+$("#scan").onclick = () => { updateScanSummary(); $("#scan-dialog").showModal(); $("#scan-go").focus(); };
+$("#scan-cancel").onclick = () => $("#scan-dialog").close();
+$$("#day-options button").forEach((b) => b.onclick = () => {
+  setPeriod(Number(b.dataset.days)); updateScanSummary();
+});
+
+function showScanProgress(scan) {
+  const box = $("#scan-progress");
+  box.classList.toggle("hidden", !scan);
+  if (!scan) return;
+  $("#sp-title").textContent = `Buscando nos últimos ${plural(scan.days, "dia", "dias")}…`;
+  $("#sp-count").textContent = plural(scan.found, "oferta", "ofertas");
+  $("#sp-bar").style.width = `${Math.max(4, (scan.done / Math.max(scan.total, 1)) * 100)}%`;
+  $("#sp-sub").textContent = scan.channel
+    ? `Canal ${Math.min(scan.done + 1, scan.total)} de ${scan.total}: @${scan.channel}` : "Preparando…";
+}
+
+$("#scan-form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("#scan-dialog").close();
+  const btn = $("#scan");
+  btn.disabled = true; btn.textContent = "Buscando…";
+  showScanProgress({ days: scanDays, done: 0, total: 1, found: 0, channel: null });
+  scanPoll = setInterval(async () => {
+    const st = await api("/api/status").catch(() => null);
+    if (st?.monitor.scan) showScanProgress(st.monitor.scan);
+  }, 1200);
+  try {
+    const r = await api("/api/monitor/scan", { days: scanDays });
+    setPeriod(r.days, false);
+    const period = `últimos ${plural(r.days, "dia", "dias")}`;
+    toast(r.found
+      ? `${plural(r.found, "oferta encontrada", "ofertas encontradas")} nos ${period}` + (r.new ? ` (${r.new} nova${r.new > 1 ? "s" : ""})` : "") + "."
+      : `Nenhuma oferta nos ${period} (${r.read.toLocaleString("pt-BR")} mensagens lidas).`);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    clearInterval(scanPoll); scanPoll = null;
+    showScanProgress(null);
+    btn.disabled = false; btn.textContent = "Buscar no histórico";
+    await refresh(); await loadOffers(); loadProducts(); loadChart();
+  }
+};
+$("#clear").onclick = (e) => {
+  if (!confirm("Apagar todas as ofertas da lista? Mensagens antigas não serão notificadas de novo.")) return;
+  run(e.currentTarget, async () => {
+    await api("/api/offers", {}, "DELETE"); toast("Lista limpa.");
+    await refresh(); await loadOffers(); loadProducts();
+  });
+};
+
+/* ---------- configuração ---------- */
+let loginInProgress = false;
+
+async function loadConfig() {
+  const c = await api("/api/config");
+  $("#f-api-id").value = c.TG_API_ID;
+  $("#f-api-hash").value = c.TG_API_HASH;
+  $("#f-token").value = c.BOT_TOKEN;
+}
+
+$("#save-api").onclick = (e) => run(e.currentTarget, async () => {
+  await api("/api/config", { TG_API_ID: $("#f-api-id").value, TG_API_HASH: $("#f-api-hash").value });
+  toast("Dados da API salvos."); await refresh(); await loadConfig();
+});
+
+$("#send-code").onclick = (e) => run(e.currentTarget, async () => {
+  await api("/api/login/send-code", { phone: $("#f-phone").value.replace(/[\s-]/g, "") });
+  loginInProgress = true;
+  $("#code-row").classList.remove("hidden"); $("#f-code").focus();
+  toast("Código enviado para o seu Telegram.");
+});
+
+async function finishLogin(r) {
+  if (r.need_password) {
+    $("#pw-row").classList.remove("hidden"); $("#f-pw").focus();
+    return toast("Sua conta tem senha de duas etapas.");
+  }
+  loginInProgress = false;
+  ["#code-row", "#pw-row"].forEach((s) => $(s).classList.add("hidden"));
+  $("#f-code").value = $("#f-pw").value = "";
+  toast(`Conectado como ${r.name}!`); await refresh();
+}
+$("#verify-code").onclick = (e) => run(e.currentTarget, async () =>
+  finishLogin(await api("/api/login/verify", { code: $("#f-code").value })));
+$("#verify-pw").onclick = (e) => run(e.currentTarget, async () =>
+  finishLogin(await api("/api/login/verify", { password: $("#f-pw").value })));
+$("#relogin").onclick = () => { loginInProgress = true; $("#login-form").classList.remove("hidden"); $("#f-phone").focus(); };
+
+$("#save-bot").onclick = (e) => run(e.currentTarget, async () => {
+  await api("/api/config", { BOT_TOKEN: $("#f-token").value });
+  toast("Token salvo. Agora envie /start ao seu bot e clique em Vincular."); await refresh(); await loadConfig();
+});
+$("#detect-chat").onclick = (e) => run(e.currentTarget, async () => {
+  const r = await api("/api/bot/detect-chat", {});
+  toast(`Chat vinculado: ${r.name || r.chat_id}`); await refresh();
+});
+$("#test-bot").onclick = (e) => run(e.currentTarget, async () => {
+  await api("/api/bot/test", {}); toast("Mensagem enviada! Confira no Telegram.");
+});
+
+[["#f-phone", "#send-code"], ["#f-code", "#verify-code"], ["#f-pw", "#verify-pw"],
+ ["#f-token", "#save-bot"], ["#f-api-hash", "#save-api"]].forEach(([i, b]) =>
+  $(i).addEventListener("keydown", (e) => { if (e.key === "Enter") $(b).click(); }));
+
+/* ---------- início ---------- */
+async function tick() {
+  await refresh(); await loadOffers(); loadChart();
+  if (!$("#tab-channels").classList.contains("active") || !document.activeElement?.matches("#channels *")) loadChannels();
+}
+
+(async () => {
+  await refresh(); await loadOffers(); await loadProducts(); await loadChannels(); loadChart();
+  const fromHash = location.hash.slice(1);
+  if (["products", "channels", "setup"].includes(fromHash)) showTab(fromHash);
+  else if (!setupReady()) showTab("setup");
+  setInterval(tick, 5000);
+})();
+</script>
+</body>
+</html>
