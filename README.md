@@ -1,3 +1,7 @@
+<div align="center">
+  <img src="static/icon.png" alt="Radar de Ofertas" width="120">
+</div>
+
 # Radar de Ofertas
 
 Monitora vários canais públicos de promoção no Telegram e avisa no seu bot privado quando aparece um dos produtos que você cadastrou. O Nintendo Switch 2 vem cadastrado como exemplo.
