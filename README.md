@@ -55,8 +55,8 @@ Copie a pasta inteira, **incluindo** `.env`, `.radar-config.key` e `data/offers.
 Exemplo: passe a pasta para `Download` do celular (cabo USB ou app do OneDrive) e, no Termux:
 ```
 termux-setup-storage
-cp -r ~/storage/downloads/radar_switch2 ~/
-cd ~/radar_switch2
+cp -r ~/storage/downloads/radar_promo ~/
+cd ~/radar_promo
 ```
 A pasta precisa ficar dentro do Termux (`~/`), não no armazenamento compartilhado.
 
@@ -79,25 +79,11 @@ Para parar: abra o Termux e aperte `Ctrl+C` duas vezes (ou toque em **Exit** na 
 
 Quer abrir o painel pelo PC na mesma rede Wi‑Fi? Antes de iniciar, rode `export HOST=0.0.0.0 DASHBOARD_PASSWORD=uma_senha_forte` e acesse `http://IP-do-celular:8080`.
 
-## Deploy na Railway
-1. Suba estes arquivos para um repositório privado no GitHub.
-2. Na Railway, crie um projeto a partir do repositório.
-3. Configure as variáveis `TG_API_ID`, `TG_API_HASH`, `TG_SESSION`, `BOT_TOKEN` e `BOT_CHAT_ID`. Canais e produtos são cadastrados no painel e ficam salvos no banco (no Volume).
-4. Adicione um Volume persistente e monte em `/data`.
-5. Defina também `HOST=0.0.0.0` e `DASHBOARD_PASSWORD` (o painel pede essa senha; sem ela, as alterações remotas ficam bloqueadas). O comando é `python main.py` (Procfile incluído).
-6. Faça deploy e confira os logs.
-
 ## Segurança
 - A aba **Configuração** pede uma senha, que você cria no primeiro acesso. Ela é guardada como hash no banco, e a aba se bloqueia sozinha após 15 min sem uso. Esqueceu a senha? Pare o app e rode `python main.py --reset-senha`.
 - Nunca publique `.env`, `TG_SESSION`, `TG_API_HASH` ou `BOT_TOKEN`.
 - Os segredos salvos pela interface são cifrados no `.env`. O Radar usa `CONFIG_ENCRYPTION_KEY`, depois `DASHBOARD_PASSWORD`, ou cria uma chave local em `.radar-config.key`.
-- Não envie esses segredos aqui no ChatGPT.
 - A StringSession equivale a uma credencial de acesso à sua conta Telegram. Proteja-a como uma senha.
 - Recomenda-se usar uma conta Telegram secundária dedicada ao monitoramento.
 - O monitor só lê mensagens que a conta autenticada consegue acessar.
 - Respeite os termos do Telegram e as regras do canal.
-
-## Limitações
-- O parser pega um preço e o primeiro link externo; mensagens muito diferentes podem exigir ajuste nas regras.
-- Mensagens sem preço identificado são avisadas mesmo quando o produto tem preço máximo.
-- Links de afiliados podem redirecionar; o sistema não valida estoque, preço final ou segurança da loja.
